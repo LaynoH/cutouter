@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title></title>
+    <title>Cutouter Tool</title>
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
 <div class="container">
-    <h2></h2>
+    <h2>Cutouter</h2>
     <div class="controls">
         <div class="control-group">
             <label for="upload">1. Upload Screenshot</label>
@@ -35,7 +35,9 @@
         </div>
 
         <div class="control-group">
+            <!-- Keep button enabled but control text content and fallback behavior programmatically -->
             <button id="downloadBtn" disabled>Download PNG</button>
+            <div id="mobileTip" style="text-align: center; margin-top: 8px; font-size: 13px; font-weight: 500;"></div>
         </div>
     </div>
 

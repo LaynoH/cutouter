@@ -8,10 +8,21 @@ const featherSlider = document.getElementById('feather');
 const tolVal = document.getElementById('tolVal');
 const featherVal = document.getElementById('featherVal');
 const downloadBtn = document.getElementById('downloadBtn');
+const mobileTip = document.getElementById('mobileTip');
 
 let originalImage = null;
 
-// Load image into canvas
+// Detect device architecture early
+const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+// Initialize button visual states for mobile users
+if (isMobile) {
+    downloadBtn.textContent = "📤 Save to Photos";
+    mobileTip.innerHTML = "💡 Tap the button above and choose <strong>'Save Image'</strong> to keep transparency!";
+    mobileTip.style.color = "#007acc";
+}
+
+// Load image onto canvas
 upload.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -20,7 +31,6 @@ upload.addEventListener('change', (e) => {
     reader.onload = (event) => {
         originalImage = new Image();
         originalImage.onload = () => {
-            // Keep the hidden processing canvas matching original image dimensions
             canvas.width = originalImage.width;
             canvas.height = originalImage.height;
             
@@ -46,7 +56,6 @@ function hexToRgb(hex) {
 function processImage() {
     if (!originalImage) return;
 
-    // Reset canvas to original image structure before re-processing
     ctx.drawImage(originalImage, 0, 0);
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -61,7 +70,6 @@ function processImage() {
         const g = data[i + 1];
         const b = data[i + 2];
 
-        // Color distance calculation (Euclidean distance)
         const distance = Math.sqrt(
             Math.pow(r - targetColor.r, 2) +
             Math.pow(g - targetColor.g, 2) +
@@ -69,10 +77,8 @@ function processImage() {
         );
 
         if (distance < tolerance) {
-            // Fully transparent if within absolute tolerance
             data[i + 3] = 0;
         } else if (distance < tolerance + feather && feather > 0) {
-            // Gradient transparency (feathering) for smooth edges
             const factor = (distance - tolerance) / feather;
             data[i + 3] = Math.min(data[i + 3], factor * 255);
         }
@@ -88,12 +94,10 @@ function processImage() {
 outputImage.addEventListener('mousedown', (e) => {
     if (!originalImage) return;
 
-    // Get correct coordinates accounting for any responsive layout scaling
     const rect = outputImage.getBoundingClientRect();
     const x = Math.floor((e.clientX - rect.left) * (canvas.width / rect.width));
     const y = Math.floor((e.clientY - rect.top) * (canvas.height / rect.height));
 
-    // Temporary canvas read to get original pixel before keying
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = canvas.width;
     tempCanvas.height = canvas.height;
@@ -101,8 +105,6 @@ outputImage.addEventListener('mousedown', (e) => {
     tempCtx.drawImage(originalImage, 0, 0);
     
     const pixel = tempCtx.getImageData(x, y, 1, 1).data;
-    
-    // Convert to Hex and update UI
     const hex = "#" + (("1000000" + ((pixel[0] << 16) + (pixel[1] << 8) + pixel[2]).toString(16)).slice(-6));
     colorPicker.value = hex;
     
@@ -136,28 +138,38 @@ toleranceSlider.addEventListener('input', (e) => { tolVal.textContent = e.target
 featherSlider.addEventListener('input', (e) => { featherVal.textContent = e.target.value; processImage(); });
 colorPicker.addEventListener('input', processImage);
 
-// Layout Customization for Desktop vs Mobile
-if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-    // Hide the file-saving download button entirely on phones/tablets
-    if (downloadBtn) downloadBtn.style.display = 'none';
-    
-    // Create and attach a helpful touch-friendly note
-    const tip = document.createElement('p');
-    tip.innerHTML = "📱 <strong>Tip:</strong> Press and hold on the image above to save it directly to your Photos!";
-    tip.style.textAlign = 'center';
-    tip.style.color = '#007acc';
-    tip.style.fontSize = '14px';
-    if (downloadBtn && downloadBtn.parentNode) {
-        downloadBtn.parentNode.appendChild(tip);
-    }
-} else {
-    // Keep standard action-less local download for desktop environments
-    if (downloadBtn) {
-        downloadBtn.addEventListener('click', () => {
-            const link = document.createElement('a');
-            link.download = 'cutouter-screenshot.png';
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-        });
-    }
+
+// --- TRANSPARENT SAFE DOWNLOAD AND SHARE CONTROLLER ---
+if (downloadBtn) {
+    downloadBtn.addEventListener('click', async () => {
+        const dataUrl = canvas.toDataURL('image/png');
+
+        // Dynamic Native iOS Share Sheet invocation system
+        if (isMobile && navigator.share) {
+            try {
+                // Fetch base64 data link stream and wrap it natively into a strict binary Blob array 
+                const response = await fetch(dataUrl);
+                const blob = await response.blob();
+                
+                // Instatitate a hard File asset to force iOS to recognize it as an immutable source image
+                const file = new File([blob], 'cutouter-transparent.png', { type: 'image/png' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'Transparent Cutout',
+                    });
+                    return; // End thread cleanly if natively shared
+                }
+            } catch (err) {
+                console.error("iOS Share interface execution error, using local download pipeline fallback:", err);
+            }
+        }
+
+        // Standard local pipeline download system for Desktop client setups
+        const link = document.createElement('a');
+        link.download = 'cutouter-screenshot.png';
+        link.href = dataUrl;
+        link.click();
+    });
 }
