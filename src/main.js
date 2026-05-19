@@ -1,6 +1,7 @@
 const upload = document.getElementById('upload');
-const canvas = document.getElementById('canvas');
+const canvas = document.getElementById('canvas'); // Hidden canvas for pixel processing
 const ctx = canvas.getContext('2d');
+const outputImage = document.getElementById('outputImage'); // The new visible img tag
 const colorPicker = document.getElementById('colorPicker');
 const toleranceSlider = document.getElementById('tolerance');
 const featherSlider = document.getElementById('feather');
@@ -10,7 +11,7 @@ const downloadBtn = document.getElementById('downloadBtn');
 
 let originalImage = null;
 
-// Load image onto canvas
+// Load image into canvas
 upload.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -19,10 +20,12 @@ upload.addEventListener('change', (e) => {
     reader.onload = (event) => {
         originalImage = new Image();
         originalImage.onload = () => {
+            // Keep the hidden processing canvas matching original image dimensions
             canvas.width = originalImage.width;
             canvas.height = originalImage.height;
+            
             processImage();
-            downloadBtn.disabled = false;
+            if (downloadBtn) downloadBtn.disabled = false;
         };
         originalImage.src = event.target.result;
     };
@@ -43,7 +46,7 @@ function hexToRgb(hex) {
 function processImage() {
     if (!originalImage) return;
 
-    // Reset canvas to original image
+    // Reset canvas to original image structure before re-processing
     ctx.drawImage(originalImage, 0, 0);
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -76,14 +79,17 @@ function processImage() {
     }
 
     ctx.putImageData(imgData, 0, 0);
+
+    // Push the modified canvas data straight into the visible image tag
+    outputImage.src = canvas.toDataURL('image/png');
 }
 
-// Sample color by clicking on the canvas
-canvas.addEventListener('mousedown', (e) => {
+// Sample color by clicking on the visible image (Desktop)
+outputImage.addEventListener('mousedown', (e) => {
     if (!originalImage) return;
 
-    // Get correct coordinates accounting for scaling
-    const rect = canvas.getBoundingClientRect();
+    // Get correct coordinates accounting for any responsive layout scaling
+    const rect = outputImage.getBoundingClientRect();
     const x = Math.floor((e.clientX - rect.left) * (canvas.width / rect.width));
     const y = Math.floor((e.clientY - rect.top) * (canvas.height / rect.height));
 
@@ -103,48 +109,12 @@ canvas.addEventListener('mousedown', (e) => {
     processImage();
 });
 
-// Real-time slider updates
-toleranceSlider.addEventListener('input', (e) => { tolVal.textContent = e.target.value; processImage(); });
-featherSlider.addEventListener('input', (e) => { featherVal.textContent = e.target.value; processImage(); });
-colorPicker.addEventListener('input', processImage);
-
-// Download Handler
-// Download / iOS Share Handler
-downloadBtn.addEventListener('click', async () => {
-    // Generate the data URL from the canvas
-    const dataUrl = canvas.toDataURL('image/png');
-    // 1. Check if the browser supports native sharing (Safari / Mobile Chrome)
-    if (navigator.share && navigator.canShare) {
-        try {
-            // Convert Data URL to a File blob object for sharing
-            const response = await fetch(dataUrl);
-            const blob = await response.blob();
-            const file = new File([blob], 'cutouter-image.png', { type: 'image/png' });
-            // If the browser can share files, open native iOS Share Sheet
-            if (navigator.canShare({ files: [file] })) {
-                await navigator.share({
-                    files: [file],
-                    title: 'Cutouter PNG',
-                    text: 'Your transparent cutout screenshot'
-                });
-                return; // Stop here if share sheet opened successfully
-            }
-        } catch (err) {
-            console.log("Share failed, falling back to download link:", err);
-        }
-    }
-    // 2. Fallback for Desktop Browsers (Standard automatic download)
-    const link = document.createElement('a');
-    link.download = 'chroma-keyed-screenshot.png';
-    link.href = dataUrl;
-    link.click();
-});
-
-// Add this right under the canvas 'mousedown' event block to support smooth phone taps
-canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault(); // Stop screen from scrolling while tapping canvas
+// Sample color by tapping on the visible image (Mobile)
+outputImage.addEventListener('touchstart', (e) => {
+    if (!originalImage) return;
+    
     const touch = e.touches[0];
-    const rect = canvas.getBoundingClientRect();
+    const rect = outputImage.getBoundingClientRect();
     const x = Math.floor((touch.clientX - rect.left) * (canvas.width / rect.width));
     const y = Math.floor((touch.clientY - rect.top) * (canvas.height / rect.height));
 
@@ -159,4 +129,35 @@ canvas.addEventListener('touchstart', (e) => {
     colorPicker.value = hex;
     
     processImage();
-}, { passive: false });
+}, { passive: true });
+
+// Real-time slider updates
+toleranceSlider.addEventListener('input', (e) => { tolVal.textContent = e.target.value; processImage(); });
+featherSlider.addEventListener('input', (e) => { featherVal.textContent = e.target.value; processImage(); });
+colorPicker.addEventListener('input', processImage);
+
+// Layout Customization for Desktop vs Mobile
+if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+    // Hide the file-saving download button entirely on phones/tablets
+    if (downloadBtn) downloadBtn.style.display = 'none';
+    
+    // Create and attach a helpful touch-friendly note
+    const tip = document.createElement('p');
+    tip.innerHTML = "📱 <strong>Tip:</strong> Press and hold on the image above to save it directly to your Photos!";
+    tip.style.textAlign = 'center';
+    tip.style.color = '#007acc';
+    tip.style.fontSize = '14px';
+    if (downloadBtn && downloadBtn.parentNode) {
+        downloadBtn.parentNode.appendChild(tip);
+    }
+} else {
+    // Keep standard action-less local download for desktop environments
+    if (downloadBtn) {
+        downloadBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'cutouter-screenshot.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+    }
+}
