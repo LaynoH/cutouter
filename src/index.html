@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title></title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="container">
+    <h2></h2>
+    <div class="controls">
+        <div class="control-group">
+            <label for="upload">1. Upload Screenshot</label>
+            <input type="file" id="upload" accept="image/*">
+        </div>
+        
+        <div class="control-group">
+            <label>2. Target Color</label>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="color" id="colorPicker" value="#00ff00">
+                <span class="hint">Or click directly on the image to sample</span>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <label for="tolerance">3. Tolerance (<span id="tolVal">30</span>)</label>
+            <input type="range" id="tolerance" min="0" max="150" value="30">
+        </div>
+
+        <div class="control-group">
+            <label for="feather">4. Feather/Softness (<span id="featherVal">10</span>)</label>
+            <input type="range" id="feather" min="0" max="100" value="10">
+        </div>
+
+        <div class="control-group">
+            <button id="downloadBtn" disabled>Download PNG</button>
+        </div>
+    </div>
+
+    <div class="workspace">
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
